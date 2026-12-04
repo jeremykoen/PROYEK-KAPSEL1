@@ -75,6 +75,13 @@
       deco: "🌴 ☀️ 🪨 🌿",
       pageBg: "linear-gradient(180deg,#fff5e3 0%,#fffaf1 60%,#fff0d5 100%)",
     },
+    city: {
+      label: "🏙️ City",
+      desc: "Kota dan penduduk manusia",
+      emojis: ["🧑", "👩", "👨", "👧", "👦", "🧓", "👵", "👴", "🚶", "🧑‍💼", "👩‍🎓", "🧑‍🔧", "🏠", "🏢", "🚌"],
+      deco: "🏙️ 🏢 🏠 🚌",
+      pageBg: "linear-gradient(180deg,#eef3fa 0%,#f9fbfe 60%,#edf2f9 100%)",
+    },
   };
 
   const state = {
