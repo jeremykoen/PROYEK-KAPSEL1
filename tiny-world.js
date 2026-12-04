@@ -48,6 +48,7 @@
       lab: "linear-gradient(#e7edff 0 46%,#c2cdf2 47%,#9fb1df 100%)",
       garden: "linear-gradient(#e0f5ff 0 48%,#cfe89e 49%,#9dca74 100%)",
       wildlife: "linear-gradient(#dff2ff 0 46%,#dcc77e 47%,#bca15f 100%)",
+      city: "linear-gradient(#d6e8fb 0 46%,#b8bfca 47%,#8e97a6 100%)",
     };
     return map[window.ModelLab.getTheme()] || map.forest;
   }
