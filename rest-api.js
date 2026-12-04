@@ -1,4 +1,11 @@
+/*
+  REST API - Data Populasi Penduduk
+  Sumber data: World Bank API (indikator SP.POP.TOTL)
 
+  File ini merupakan tambahan untuk simulator yang sudah ada.
+  File model.js, optimasi.js, app.js, model-lab.js, dan tiny-world.js
+  tidak perlu diubah.
+*/
 
 (function () {
   "use strict";
@@ -66,11 +73,6 @@
         'Belum ada data yang diambil.' +
       '</p>' +
       '<div id="apiResult"></div>' +
-      '<div id="apiChartWrap" class="rest-api-chart" hidden>' +
-        '<h3 class="rest-api-chart-title">Grafik Data dari API</h3>' +
-        '<div class="rest-api-chart-box"><canvas id="apiChart"></canvas></div>' +
-        '<p id="apiChartNote" class="rest-api-note"></p>' +
-      '</div>' +
       '<button type="button" id="btnGunakanP0" class="tombol" disabled>' +
         'Gunakan Data Terbaru sebagai P₀' +
       '</button>' +
@@ -84,6 +86,27 @@
       '</p>';
 
     panelParameter.insertAdjacentElement("afterend", panel);
+
+    // Grafik data API dibuat sebagai panel lebar di kolom kanan,
+    // tepat di bawah grafik utama simulator, dengan ukuran yang sama besar.
+    var panelGrafikUtama = document.querySelector(".panel-grafik");
+    var kolomKanan = document.querySelector(".kolom-kanan");
+    var panelChart = document.createElement("section");
+    panelChart.id = "apiChartWrap";
+    panelChart.className = "panel rest-api-chart-panel";
+    panelChart.hidden = true;
+    panelChart.innerHTML =
+      '<h2>Grafik Data Penduduk dari REST API</h2>' +
+      '<div class="rest-api-chart-box"><canvas id="apiChart"></canvas></div>' +
+      '<p id="apiChartNote" class="rest-api-note"></p>';
+
+    if (panelGrafikUtama) {
+      panelGrafikUtama.insertAdjacentElement("afterend", panelChart);
+    } else if (kolomKanan) {
+      kolomKanan.appendChild(panelChart);
+    } else {
+      panel.appendChild(panelChart);
+    }
 
     document.getElementById("btnAmbilApi").addEventListener(
       "click",
@@ -371,6 +394,7 @@
     }
 
     wrap.hidden = false;
+    wrap.scrollIntoView({ behavior: "smooth", block: "nearest" });
     catatan.textContent = teksCatatan;
 
     if (chartApi) {
@@ -491,10 +515,8 @@
       ".rest-api-table{width:100%;margin-top:10px;border-collapse:collapse;font-size:12px}" +
       ".rest-api-table th,.rest-api-table td{padding:6px 5px;border-bottom:1px solid var(--garis);text-align:left}" +
       ".rest-api-table th{color:var(--muted);font-weight:700}" +
-      ".rest-api-chart{margin-top:12px}" +
-      ".rest-api-chart[hidden]{display:none}" +
-      ".rest-api-chart-title{margin:0 0 6px;font-size:13px;color:var(--ink)}" +
-      ".rest-api-chart-box{position:relative;height:260px}" +
+      ".rest-api-chart-panel[hidden]{display:none}" +
+      ".rest-api-chart-box{position:relative;height:380px}" +
       "#btnGunakanP0{margin-top:10px}" +
       "#btnGunakanP0:disabled{opacity:.5;cursor:not-allowed}" +
       ".rest-api-note,.rest-api-source{margin:8px 0 0;color:var(--muted);font-size:11px;line-height:1.45}" +
