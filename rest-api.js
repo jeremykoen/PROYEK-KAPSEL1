@@ -1,17 +1,11 @@
-/*
-  REST API - Data Populasi Penduduk
-  Sumber data: World Bank API (indikator SP.POP.TOTL)
 
-  File ini merupakan tambahan untuk simulator yang sudah ada.
-  File model.js, optimasi.js, app.js, model-lab.js, dan tiny-world.js
-  tidak perlu diubah.
-*/
 
 (function () {
   "use strict";
 
   var dataPopulasi = [];
   var dataTerpilih = null;
+  var chartApi = null;
 
   var daftarNegara = [
     { kode: "IDN", nama: "Indonesia" },
@@ -72,6 +66,11 @@
         'Belum ada data yang diambil.' +
       '</p>' +
       '<div id="apiResult"></div>' +
+      '<div id="apiChartWrap" class="rest-api-chart" hidden>' +
+        '<h3 class="rest-api-chart-title">Grafik Data dari API</h3>' +
+        '<div class="rest-api-chart-box"><canvas id="apiChart"></canvas></div>' +
+        '<p id="apiChartNote" class="rest-api-note"></p>' +
+      '</div>' +
       '<button type="button" id="btnGunakanP0" class="tombol" disabled>' +
         'Gunakan Data Terbaru sebagai P₀' +
       '</button>' +
@@ -102,6 +101,7 @@
         dataPopulasi = [];
         dataTerpilih = null;
         document.getElementById("apiResult").innerHTML = "";
+        hapusChartApi();
         document.getElementById("btnGunakanP0").disabled = true;
         document.getElementById("apiStatus").textContent =
           "Negara berubah. Klik Ambil Data (GET) untuk mengambil data baru.";
@@ -116,7 +116,7 @@
   // Menyusun alamat REST API sesuai negara yang dipilih.
   function buatAlamatApi(kodeNegara) {
     return "https://api.worldbank.org/v2/country/" + kodeNegara +
-      "/indicator/SP.POP.TOTL?format=json&mrnev=8&per_page=8";
+      "/indicator/SP.POP.TOTL?format=json&mrnev=20&per_page=20";
   }
 
   // Mengubah tautan sumber data sesuai negara.
@@ -145,6 +145,7 @@
     dataTerpilih = null;
     document.getElementById("apiResult").innerHTML = "";
     document.getElementById("btnGunakanP0").disabled = true;
+    hapusChartApi();
 
     fetch(alamatApi, {
       method: "GET",
@@ -179,6 +180,7 @@
 
         dataTerpilih = dataPopulasi[0];
         tampilkanDataPopulasi();
+        gambarChartApi();
 
         status.className = "rest-api-status berhasil";
         status.textContent =
@@ -262,6 +264,164 @@
     tempatHasil.appendChild(tabel);
   }
 
+  // Menghapus grafik data API (dipakai saat negara diganti atau data diambil ulang).
+  function hapusChartApi() {
+    if (chartApi) {
+      chartApi.destroy();
+      chartApi = null;
+    }
+
+    var wrap = document.getElementById("apiChartWrap");
+    if (wrap) {
+      wrap.hidden = true;
+    }
+  }
+
+  // Menggambar grafik garis dari data hasil GET (juta jiwa per tahun).
+  // Sebagai pembanding, kurva model logistik dari simulator ikut digambar:
+  // titik awalnya data tahun pertama, K diambil dari panel Parameter Model,
+  // dan r dicari dengan optimasi bisection (optimasi.js) agar kurva melewati
+  // data tahun terakhir.
+  function gambarChartApi() {
+    var wrap = document.getElementById("apiChartWrap");
+    var canvas = document.getElementById("apiChart");
+    var catatan = document.getElementById("apiChartNote");
+
+    if (!wrap || !canvas || typeof Chart === "undefined") {
+      return;
+    }
+
+    var urut = dataPopulasi.slice().sort(function (a, b) {
+      return Number(a.date) - Number(b.date);
+    });
+
+    var titikData = urut.map(function (item) {
+      return { x: Number(item.date), y: Number(item.value) / 1000000 };
+    });
+
+    var tahunAwal = titikData[0].x;
+    var tahunAkhir = titikData[titikData.length - 1].x;
+    var nilaiAwal = titikData[0].y;
+    var nilaiAkhir = titikData[titikData.length - 1].y;
+    var nilaiMaks = Math.max.apply(null, titikData.map(function (p) {
+      return p.y;
+    }));
+
+    var namaNegara = urut[0].country && urut[0].country.value
+      ? urut[0].country.value
+      : "Negara terpilih";
+
+    var datasets = [{
+      label: "Data World Bank (" + namaNegara + ")",
+      data: titikData,
+      borderColor: "#c9822a",
+      backgroundColor: "#c9822a",
+      borderWidth: 2.5,
+      pointRadius: 3,
+      tension: 0.2
+    }];
+
+    var teksCatatan = "Satuan: juta jiwa. Data diambil dengan HTTP GET dari World Bank.";
+    var inputK = document.getElementById("K");
+    var nilaiK = inputK ? Number(inputK.value) : NaN;
+
+    if (window.ModelLogistik && window.OptimasiPopulasi &&
+        Number.isFinite(nilaiK) && nilaiK > nilaiMaks * 1.01 &&
+        tahunAkhir > tahunAwal) {
+      try {
+        var hasil = window.OptimasiPopulasi.cariROptimal({
+          P0: nilaiAwal,
+          K: nilaiK,
+          pTarget: nilaiAkhir,
+          tTarget: tahunAkhir - tahunAwal,
+          rMin: 0,
+          rMax: 1
+        });
+
+        var titikModel = titikData.map(function (p) {
+          return {
+            x: p.x,
+            y: window.ModelLogistik.populasiLogistik(
+              p.x - tahunAwal, nilaiAwal, hasil.rOptimal, nilaiK
+            )
+          };
+        });
+
+        datasets.push({
+          label: "Model logistik (r ≈ " + hasil.rOptimal.toFixed(4) + ")",
+          data: titikModel,
+          borderColor: "#1f6f5c",
+          backgroundColor: "#1f6f5c",
+          borderWidth: 2,
+          borderDash: [6, 4],
+          pointRadius: 0,
+          tension: 0
+        });
+
+        teksCatatan += " Kurva putus-putus adalah model logistik dengan K = " +
+          nilaiK.toLocaleString("id-ID") + " juta dan r hasil optimasi " +
+          "agar sesuai dengan data tahun " + tahunAkhir + ".";
+      } catch (galat) {
+        teksCatatan += " Kurva model tidak dapat dibuat: " + galat.message;
+      }
+    } else {
+      teksCatatan += " Kurva model logistik tidak ditampilkan karena K di panel " +
+        "Parameter Model harus lebih besar dari populasi tertinggi pada data (" +
+        formatJutaSingkat(nilaiMaks) + " juta).";
+    }
+
+    wrap.hidden = false;
+    catatan.textContent = teksCatatan;
+
+    if (chartApi) {
+      chartApi.destroy();
+    }
+
+    chartApi = new Chart(canvas, {
+      type: "line",
+      data: { datasets: datasets },
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        parsing: false,
+        animation: { duration: 250 },
+        interaction: { intersect: false, mode: "nearest" },
+        scales: {
+          x: {
+            type: "linear",
+            title: { display: true, text: "Tahun" },
+            ticks: {
+              precision: 0,
+              callback: function (nilai) {
+                return String(nilai);
+              }
+            }
+          },
+          y: {
+            title: { display: true, text: "Penduduk (juta jiwa)" }
+          }
+        },
+        plugins: {
+          legend: { position: "bottom" },
+          tooltip: {
+            callbacks: {
+              label: function (konteks) {
+                return konteks.dataset.label + ": " +
+                  formatJutaSingkat(konteks.parsed.y) + " juta jiwa";
+              }
+            }
+          }
+        }
+      }
+    });
+  }
+
+  function formatJutaSingkat(angka) {
+    return new Intl.NumberFormat("id-ID", {
+      maximumFractionDigits: 1
+    }).format(angka);
+  }
+
   // Memasukkan data terbaru ke input P₀ pada simulator.
   function gunakanDataSebagaiP0() {
     if (!dataTerpilih) {
@@ -331,6 +491,11 @@
       ".rest-api-table{width:100%;margin-top:10px;border-collapse:collapse;font-size:12px}" +
       ".rest-api-table th,.rest-api-table td{padding:6px 5px;border-bottom:1px solid var(--garis);text-align:left}" +
       ".rest-api-table th{color:var(--muted);font-weight:700}" +
+      ".rest-api-chart{margin-top:12px}" +
+      ".rest-api-chart[hidden]{display:none}" +
+      ".rest-api-chart-title{margin:0 0 6px;font-size:13px;color:var(--ink)}" +
+      ".rest-api-chart-box{position:relative;height:260px}" +
+      "#btnGunakanP0{margin-top:10px}" +
       "#btnGunakanP0:disabled{opacity:.5;cursor:not-allowed}" +
       ".rest-api-note,.rest-api-source{margin:8px 0 0;color:var(--muted);font-size:11px;line-height:1.45}" +
       ".rest-api-source a{color:var(--hijau)}";
