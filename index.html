@@ -4,7 +4,7 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Simulator Populasi Logistik</title>
-    <link rel="stylesheet" href="app.css" />
+    <link rel="stylesheet" href="app.css?v=2" />
     <!-- KaTeX untuk menampilkan rumus -->
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.9/katex.min.css" />
     <script src="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.9/katex.min.js"></script>
@@ -16,8 +16,10 @@
   <body>
     <header id="header">
       <h1>Simulator Populasi Logistik</h1>
-      <p class="rumus" id="rumusModel">dP/dt = r · P · (1 − P/K)</p>
-      <p class="rumus" id="rumusAnalitik">P(t) = K / (1 + ((K − P₀)/P₀) · e^(−rt))</p>
+      <div class="wadah-rumus-header">
+        <p class="rumus" id="rumusModel">dP/dt = r · P · (1 − P/K)</p>
+        <p class="rumus" id="rumusAnalitik">P(t) = K / (1 + ((K − P₀)/P₀) · e^(−rt))</p>
+      </div>
     </header>
 
     <main class="halaman">
@@ -88,7 +90,7 @@
         </section>
       </div>
 
-      <!-- KOLOM KANAN: GRAFIK & PERBANDINGAN & EKSPOR -->
+      <!-- KOLOM KANAN: GRAFIK, PERBANDINGAN, GRAFIK API & TEORI -->
       <div class="kolom-kanan">
         <section class="panel panel-grafik">
           <h2>Populasi terhadap Waktu</h2>
@@ -124,6 +126,64 @@
             </div>
           </div>
         </section>
+
+        <!-- PANEL TEORI -->
+        <section class="panel panel-teori" id="panelTeori">
+          <h2>Landasan Teori, Penurunan Rumus &amp; Sejarah Model Logistik</h2>
+          <p class="teori-pengantar">
+            Penjelasan matematis mengenai asal-usul persamaan logistik, langkah penurunan solusi analitik, dinamika kurva sigmoid, serta hubungannya dengan distribusi peluang logistik.
+          </p>
+
+          <div class="teori-grid">
+            <!-- Kartu 1: Sejarah -->
+            <article class="teori-kartu sejarah">
+              <h3>1. Sejarah &amp; Latar Belakang (Verhulst, 1838)</h3>
+              <p>
+                Pada tahun 1798, ekonom Inggris <strong>Thomas Robert Malthus</strong> merumuskan model pertumbuhan eksponensial <em>dP/dt = rP</em> yang mengasumsikan populasi tumbuh tanpa batas. Dalam kenyataannya, keterbatasan sumber daya, ruang hidup, dan persaingan selalu menahan laju pertumbuhan.
+              </p>
+              <p>
+                Pada tahun <strong>1838</strong>, matematikawan Belgia <strong>Pierre François Verhulst</strong> memperbaiki model Malthus dengan memasukkan faktor hambatan lingkungan <strong>(1 − P/K)</strong> dan menamainya <em>fungsi logistik</em>. Model ini kemudian dipopulerkan kembali pada tahun 1920 oleh <strong>Raymond Pearl</strong> dan <strong>Lowell Reed</strong> dalam studi demografi dan pertumbuhan populasi.
+              </p>
+            </article>
+
+            <!-- Kartu 2: Penurunan Matematis -->
+            <article class="teori-kartu penurunan">
+              <h3>2. Penurunan Solusi Analitik (PDB ke Bentuk Tertutup)</h3>
+              <p>
+                Dari Persamaan Diferensial Biasa (PDB) orde satu dengan syarat awal <strong>P(0) = P₀</strong>, pisahkan variabel <strong>P</strong> dan <strong>t</strong> lalu lakukan dekomposisi pecahan parsial:
+              </p>
+              <div class="rumus-teori" data-tex="\frac{dP}{P(1 - P/K)} = r\,dt \;\Longrightarrow\; \left(\frac{1}{P} + \frac{1}{K - P}\right) dP = r\,dt"></div>
+              <p>
+                Integralkan kedua ruas sehingga diperoleh <strong>ln|P / (K − P)| = rt + C</strong>. Dengan menyubstitusikan <strong>t = 0</strong> dan <strong>P = P₀</strong>, didapat konstanta <strong>eᶜ = P₀ / (K − P₀)</strong>, sehingga menghasilkan fungsi eksplisit:
+              </p>
+              <div class="rumus-teori" data-tex="P(t) = \frac{K}{1 + \left(\frac{K - P_0}{P_0}\right)e^{-rt}}"></div>
+            </article>
+
+            <!-- Kartu 3: Cara Kerja Kurva Sigmoid -->
+            <article class="teori-kartu cara-kerja">
+              <h3>3. Cara Kerja &amp; Tiga Fase Kurva Sigmoid (S-Curve)</h3>
+              <ul>
+                <li><strong>Fase Awal (P ≪ K):</strong> Faktor <em>(1 − P/K) ≈ 1</em>, sehingga populasi tumbuh cepat menyerupai pertumbuhan eksponensial.</li>
+                <li><strong>Titik Belok / Laju Puncak (P = K/2):</strong> Laju pertambahan penduduk mencapai nilai maksimum <em>(dP/dt)<sub>maks</sub> = rK/4</em> tepat saat populasi menyentuh setengah kapasitas <em>K</em> pada waktu:
+                  <div class="rumus-teori" data-tex="t^* = \frac{1}{r}\ln\left(\frac{K - P_0}{P_0}\right)"></div>
+                </li>
+                <li><strong>Fase Jenuh Asimtotik (P → K):</strong> Ketika populasi mendekati daya dukung lingkungan <em>K</em>, laju pertumbuhan melambat menuju nol dan kurva mendatar.</li>
+              </ul>
+            </article>
+
+            <!-- Kartu 4: Kaitan dengan Distribusi Logistik & Metode Numerik -->
+            <article class="teori-kartu distribusi">
+              <h3>4. Kaitan dengan Distribusi Logistik &amp; Metode Bisection</h3>
+              <p>
+                Jika populasi dinormalisasi terhadap daya dukungnya sebagai <strong>F(t) = P(t)/K</strong>, persamaan tersebut identik dengan <strong>Fungsi Distribusi Kumulatif (CDF)</strong> dari <em>Distribusi Logistik</em> dengan parameter lokasi <strong>μ = t*</strong> dan skala <strong>s = 1/r</strong>:
+              </p>
+              <div class="rumus-teori" data-tex="F(t) = \frac{1}{1 + e^{-(t - \mu)/s}}, \qquad f(t) = \frac{dF}{dt} = \frac{e^{-(t - \mu)/s}}{s\left(1 + e^{-(t - \mu)/s}\right)^2}"></div>
+              <p>
+                Turunannya <strong>f(t)</strong> membentuk kurva lonceng simetris (PDF Logistik) yang menggambarkan distribusi laju pertumbuhan sesaat. Pada simulator ini, pencarian nilai <strong>r</strong> optimal diselesaikan secara numerik menggunakan <strong>Metode Bagi Dua (<em>Bisection</em>)</strong> di <code>optimasi.js</code>.
+              </p>
+            </article>
+          </div>
+        </section>
       </div>
     </main>
 
@@ -138,5 +198,50 @@
     <script src="model-lab.js"></script>
     <script src="tiny-world.js"></script>
     <script src="rest-api.js"></script>
+
+    <!-- Render rumus KaTeX & Kunci Posisi Panel Teori di Kolom Kanan -->
+    <script>
+      (function () {
+        function renderRumusTeori() {
+          if (typeof katex !== "undefined") {
+            var blokRumus = document.querySelectorAll(".rumus-teori[data-tex]");
+            blokRumus.forEach(function (el) {
+              katex.render(el.getAttribute("data-tex"), el, {
+                throwOnError: false,
+                displayMode: true
+              });
+            });
+          }
+        }
+
+        function posisikanPanelTeori() {
+          var panelTeori = document.getElementById("panelTeori");
+          var grafikApi = document.getElementById("apiChartWrap");
+          var grafikUtama = document.querySelector(".panel-grafik");
+
+          if (!panelTeori || !grafikUtama) return;
+
+          // Jika grafik REST API sedang tampil, taruh tepat di bawahnya;
+          // jika belum/sembunyi, taruh tepat di bawah grafik logistik utama.
+          var targetAnchor = (grafikApi && !grafikApi.hidden) ? grafikApi : grafikUtama;
+
+          if (targetAnchor.nextElementSibling !== panelTeori) {
+            targetAnchor.insertAdjacentElement("afterend", panelTeori);
+          }
+        }
+
+        document.addEventListener("DOMContentLoaded", function () {
+          renderRumusTeori();
+          posisikanPanelTeori();
+
+          // Pantau setiap kali grafik REST API muncul atau disembunyikan
+          var grafikApi = document.getElementById("apiChartWrap");
+          if (grafikApi && typeof MutationObserver !== "undefined") {
+            var observer = new MutationObserver(posisikanPanelTeori);
+            observer.observe(grafikApi, { attributes: true, attributeFilter: ["hidden"] });
+          }
+        });
+      })();
+    </script>
   </body>
 </html>

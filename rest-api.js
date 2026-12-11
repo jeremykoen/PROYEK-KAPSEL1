@@ -14,6 +14,7 @@
   var dataTerpilih = null;
   var chartApi = null;
 
+  // [DIUBAH] Daftar bawaan (dipakai sebagai fallback jika gagal memuat semua negara)
   var daftarNegara = [
     { kode: "IDN", nama: "Indonesia" },
     { kode: "MYS", nama: "Malaysia" },
@@ -23,6 +24,102 @@
     { kode: "IND", nama: "India" },
     { kode: "USA", nama: "Amerika Serikat" }
   ];
+
+  // [BARU] Mengisi elemen <select id="apiCountry"> dari array daftarNegara
+  function isiDropdownNegara(kodeDefault) {
+    var selectNegara = document.getElementById("apiCountry");
+    if (!selectNegara) {
+      return;
+    }
+
+    var pilihanNegara = "";
+    for (var i = 0; i < daftarNegara.length; i++) {
+      var terpilih = daftarNegara[i].kode === kodeDefault ? " selected" : "";
+      pilihanNegara +=
+        '<option value="' + daftarNegara[i].kode + '"' + terpilih + ">" +
+        daftarNegara[i].nama + "</option>";
+    }
+
+    selectNegara.innerHTML = pilihanNegara;
+    ubahLinkSumber();
+  }
+
+  // [BARU] Mengambil daftar semua negara berdaulat dari World Bank API
+  function muatSemuaNegara() {
+    var selectNegara = document.getElementById("apiCountry");
+    var tombol = document.getElementById("btnAmbilApi");
+    var status = document.getElementById("apiStatus");
+
+    if (selectNegara) {
+      selectNegara.disabled = true;
+    }
+    if (tombol) {
+      tombol.disabled = true;
+    }
+    if (status) {
+      status.textContent = "Memuat daftar semua negara dari World Bank...";
+    }
+
+    fetch("https://api.worldbank.org/v2/country?format=json&per_page=400", {
+      method: "GET",
+      headers: { Accept: "application/json" }
+    })
+      .then(function (response) {
+        if (!response.ok) {
+          throw new Error("Status " + response.status);
+        }
+        return response.json();
+      })
+      .then(function (hasil) {
+        if (!Array.isArray(hasil) || !Array.isArray(hasil[1])) {
+          throw new Error("Format daftar negara tidak sesuai.");
+        }
+
+        // Filter hanya negara asli (buang agregat kawasan seperti World, ASEAN, dll.)
+        var negaraAsli = hasil[1]
+          .filter(function (item) {
+            return item && item.id && item.name &&
+              item.region && item.region.id !== "NA";
+          })
+          .map(function (item) {
+            return {
+              kode: item.id,
+              nama: item.name
+            };
+          })
+          .sort(function (a, b) {
+            return a.nama.localeCompare(b.nama);
+          });
+
+        if (negaraAsli.length > 0) {
+          daftarNegara = negaraAsli;
+        }
+
+        isiDropdownNegara("IDN");
+
+        if (status) {
+          status.textContent =
+            "Daftar " + daftarNegara.length +
+            " negara siap. Klik Ambil Data (GET) untuk mengambil data.";
+        }
+      })
+      .catch(function () {
+        // Jika gagal (misal offline), tetap gunakan 7 negara bawaan
+        isiDropdownNegara("IDN");
+        if (status) {
+          status.textContent =
+            "Gagal memuat semua negara. Menggunakan daftar negara bawaan.";
+        }
+      })
+      .finally(function () {
+        if (selectNegara) {
+          selectNegara.disabled = false;
+        }
+        if (tombol) {
+          tombol.disabled = false;
+        }
+      });
+  }
 
   // Membuat panel API setelah panel Parameter Model.
   function buatPanelApi() {
@@ -48,14 +145,7 @@
     panel.id = "restApiPanel";
     panel.className = "panel rest-api-panel";
 
-    var pilihanNegara = "";
-
-    for (var i = 0; i < daftarNegara.length; i++) {
-      pilihanNegara +=
-        '<option value="' + daftarNegara[i].kode + '">' +
-        daftarNegara[i].nama + "</option>";
-    }
-
+    // [DIUBAH] <select> awalnya diisi placeholder sementara sebelum muatSemuaNegara() selesai
     panel.innerHTML =
       '<h2>🌍 Data Populasi dari REST API</h2>' +
       '<p class="rest-api-desc">' +
@@ -64,7 +154,7 @@
       '</p>' +
       '<label class="rest-api-label" for="apiCountry">Pilih negara</label>' +
       '<select id="apiCountry" class="rest-api-select">' +
-        pilihanNegara +
+        '<option value="IDN">Memuat daftar negara...</option>' +
       '</select>' +
       '<button type="button" id="btnAmbilApi" class="tombol tombol-utama">' +
         'Ambil Data (GET)' +
@@ -87,8 +177,6 @@
 
     panelParameter.insertAdjacentElement("afterend", panel);
 
-    // Grafik data API dibuat sebagai panel lebar di kolom kanan,
-    // tepat di bawah grafik utama simulator, dengan ukuran yang sama besar.
     var panelGrafikUtama = document.querySelector(".panel-grafik");
     var kolomKanan = document.querySelector(".kolom-kanan");
     var panelChart = document.createElement("section");
@@ -132,8 +220,9 @@
       }
     );
 
-    ubahLinkSumber();
     pasangStyleApi();
+    // [BARU] Ambil semua negara dari World Bank API setelah panel terpasang
+    muatSemuaNegara();
   }
 
   // Menyusun alamat REST API sesuai negara yang dipilih.
@@ -287,7 +376,7 @@
     tempatHasil.appendChild(tabel);
   }
 
-  // Menghapus grafik data API (dipakai saat negara diganti atau data diambil ulang).
+  // Menghapus grafik data API.
   function hapusChartApi() {
     if (chartApi) {
       chartApi.destroy();
@@ -301,10 +390,6 @@
   }
 
   // Menggambar grafik garis dari data hasil GET (juta jiwa per tahun).
-  // Sebagai pembanding, kurva model logistik dari simulator ikut digambar:
-  // titik awalnya data tahun pertama, K diambil dari panel Parameter Model,
-  // dan r dicari dengan optimasi bisection (optimasi.js) agar kurva melewati
-  // data tahun terakhir.
   function gambarChartApi() {
     var wrap = document.getElementById("apiChartWrap");
     var canvas = document.getElementById("apiChart");
@@ -461,7 +546,6 @@
       return;
     }
 
-    // Simulator menggunakan satuan juta jiwa dan P₀ berupa bilangan bulat.
     var nilaiP0 = Math.round(Number(dataTerpilih.value) / 1000000);
     var nilaiMaksimum = Number(inputP0.max);
     var nilaiMinimum = Number(inputP0.min);
@@ -481,7 +565,6 @@
       sliderP0.value = nilaiP0;
     }
 
-    // Memicu event input agar grafik dan parameter ikut diperbarui.
     inputP0.dispatchEvent(new Event("input", { bubbles: true }));
 
     status.className = "rest-api-status berhasil";
